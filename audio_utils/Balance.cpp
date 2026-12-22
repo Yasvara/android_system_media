@@ -16,6 +16,10 @@
 
 #include <audio_utils/Balance.h>
 
+#ifdef __ANDROID__
+#include <audioutils_hotpath_rs.h>
+#endif
+
 #include <algorithm>
 #include <sstream>
 #include <string>
@@ -93,6 +97,10 @@ void Balance::process(float *buffer, size_t frames)
             mRampVolumes = mVolumes;
         } else if (mRampBalance != mBalance) {
             if (frames > 0) {
+#ifdef __ANDROID__
+                au_rs_balance_process_ramp_f32(buffer, frames, mRampVolumes.data(), mVolumes.data(),
+                                               mChannelCount);
+#else
                 std::vector<float> mDeltas(mVolumes.size());
                 const float r = 1.f / frames;
                 for (size_t j = 0; j < mChannelCount; ++j) {
@@ -106,6 +114,7 @@ void Balance::process(float *buffer, size_t frames)
                         *buffer++ *= mRampVolumes[j] + mDeltas[j] * findex;
                     }
                 }
+#endif
             }
             mRampBalance = mBalance;
             mRampVolumes = mVolumes;
@@ -115,11 +124,15 @@ void Balance::process(float *buffer, size_t frames)
     }
 
     // non-ramped balance
+#ifdef __ANDROID__
+    au_rs_balance_process_f32(buffer, frames, mVolumes.data(), mChannelCount);
+#else
     for (size_t i = 0; i < frames; ++i) {
         for (size_t j = 0; j < mChannelCount; ++j) {
             *buffer++ *= mVolumes[j];
         }
     }
+#endif
 }
 
 void Balance::computeStereoBalance(float balance, float *left, float *right) const

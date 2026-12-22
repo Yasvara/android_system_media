@@ -16,22 +16,33 @@
 
 #include <audio_utils/primitives.h>
 #include <string.h>
+#ifdef __ANDROID__
+#include <audioutils_hotpath_rs.h>
+#endif
 #include "private/private.h"
 
 void ditherAndClamp(int32_t *out, const int32_t *sums, size_t pairs)
 {
+#ifdef __ANDROID__
+    au_rs_dither_and_clamp(out, sums, pairs);
+#else
     for (; pairs > 0; --pairs) {
         const int32_t l = clamp16(*sums++ >> 12);
         const int32_t r = clamp16(*sums++ >> 12);
         *out++ = (r << 16) | (l & 0xFFFF);
     }
+#endif
 }
 
 void memcpy_to_i16_from_q4_27(int16_t *dst, const int32_t *src, size_t count)
 {
+#ifdef __ANDROID__
+    au_rs_memcpy_to_i16_from_q4_27(dst, src, count);
+#else
     for (; count > 0; --count) {
         *dst++ = clamp16(*src++ >> 12);
     }
+#endif
 }
 
 void memcpy_to_i16_from_u8(int16_t *dst, const uint8_t *src, size_t count)
@@ -85,16 +96,24 @@ void memcpy_to_u8_from_float(uint8_t *dst, const float *src, size_t count)
 
 void memcpy_to_i16_from_i32(int16_t *dst, const int32_t *src, size_t count)
 {
+#ifdef __ANDROID__
+    au_rs_memcpy_to_i16_from_i32(dst, src, count);
+#else
     for (; count > 0; --count) {
         *dst++ = *src++ >> 16;
     }
+#endif
 }
 
 void memcpy_to_i16_from_float(int16_t *dst, const float *src, size_t count)
 {
+#ifdef __ANDROID__
+    au_rs_memcpy_to_i16_from_float(dst, src, count);
+#else
     for (; count > 0; --count) {
         *dst++ = clamp16_from_float(*src++);
     }
+#endif
 }
 
 void memcpy_to_float_from_q4_27(float *dst, const int32_t *src, size_t count)
@@ -106,11 +125,15 @@ void memcpy_to_float_from_q4_27(float *dst, const int32_t *src, size_t count)
 
 void memcpy_to_float_from_i16(float *dst, const int16_t *src, size_t count)
 {
+#ifdef __ANDROID__
+    au_rs_memcpy_to_float_from_i16(dst, src, count);
+#else
     dst += count;
     src += count;
     for (; count > 0; --count) {
         *--dst = float_from_i16(*--src);
     }
+#endif
 }
 
 void memcpy_to_float_from_u8(float *dst, const uint8_t *src, size_t count)

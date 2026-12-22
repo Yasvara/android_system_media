@@ -110,6 +110,9 @@ cc_library {
                 // then add server_configurable_flags as a shared lib.
                 "com.android.media.audioserver-aconfig-cc",
             ],
+            static_libs: [
+                "libaudioutils_hotpath_rs",
+            ],
             shared_libs: [
                 "libspeexresampler",
             ],
@@ -229,6 +232,13 @@ cc_library_static {
     export_header_lib_headers: [
         "libaudio_system_headers",
     ],
+    target: {
+        android: {
+            static_libs: [
+                "libaudioutils_hotpath_rs",
+            ],
+        },
+    },
 }
 
 cc_library_static {
@@ -247,6 +257,11 @@ cc_library_static {
     ],
     host_supported: true,
     target: {
+        android: {
+            static_libs: [
+                "libaudioutils_hotpath_rs",
+            ],
+        },
         darwin: {
             enabled: false,
         },

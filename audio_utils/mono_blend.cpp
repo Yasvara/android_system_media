@@ -18,6 +18,9 @@
 #include <math.h>
 #include <audio_utils/limiter.h>
 #include <audio_utils/mono_blend.h>
+#ifdef __ANDROID__
+#include <audioutils_hotpath_rs.h>
+#endif
 
 // TODO: Speed up for special case of 2 channels?
 void mono_blend(void *buf, audio_format_t format, size_t channelCount, size_t frames, bool limit) {
@@ -26,6 +29,9 @@ void mono_blend(void *buf, audio_format_t format, size_t channelCount, size_t fr
     }
     switch (format) {
     case AUDIO_FORMAT_PCM_16_BIT: {
+#ifdef __ANDROID__
+        au_rs_mono_blend_i16((int16_t *)buf, channelCount, frames);
+#else
         int16_t *out = (int16_t *)buf;
         for (size_t i = 0; i < frames; ++i) {
             const int16_t *in = out;
@@ -38,8 +44,12 @@ void mono_blend(void *buf, audio_format_t format, size_t channelCount, size_t fr
                 *out++ = accum;
             }
         }
+#endif
     } break;
     case AUDIO_FORMAT_PCM_FLOAT: {
+#ifdef __ANDROID__
+        au_rs_mono_blend_f32((float *)buf, channelCount, frames, limit);
+#else
         float *out = (float *)buf;
         const float recipdiv = 1. / channelCount;
         for (size_t i = 0; i < frames; ++i) {
@@ -57,6 +67,7 @@ void mono_blend(void *buf, audio_format_t format, size_t channelCount, size_t fr
                 *out++ = accum;
             }
         }
+#endif
     } break;
     default:
         assert(false);
