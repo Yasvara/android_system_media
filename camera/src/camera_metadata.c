@@ -26,6 +26,9 @@
 #include <stdlib.h>
 
 #include <log/log.h>
+#ifdef YASVARA_CAM_META_RUST_CORE
+#include "yasvara_camera_metadata_core.h"
+#endif
 
 #define OK              0
 #define ERROR           1
@@ -487,6 +490,20 @@ int validate_camera_metadata_structure(const camera_metadata_t *metadata,
         return CAMERA_METADATA_VALIDATION_ERROR;
     }
 
+#ifdef YASVARA_CAM_META_RUST_CORE
+    if (yasvara_cam_meta_validate_header(header->size,
+                                         header->entry_count,
+                                         header->entry_capacity,
+                                         header->entries_start,
+                                         header->data_count,
+                                         header->data_capacity,
+                                         header->data_start,
+                                         expected_size != NULL ? *expected_size : 0,
+                                         expected_size != NULL) != 0) {
+        ALOGE("%s: Header bounds/overflow validation failed", __FUNCTION__);
+        return CAMERA_METADATA_VALIDATION_ERROR;
+    }
+#else
     // Check for overflow when calculating entry capacity bytes.
     // (metadata_size_t)~0 represents the maximum representable value of metadata_size_t.
     if (header->entry_capacity > (metadata_size_t)~0 / sizeof(camera_metadata_buffer_entry_t)) {
@@ -527,6 +544,7 @@ int validate_camera_metadata_structure(const camera_metadata_t *metadata,
               header->size);
         return CAMERA_METADATA_VALIDATION_ERROR;
     }
+#endif
 
     // Validate each entry
     const metadata_size_t entry_count = header->entry_count;
@@ -638,6 +656,10 @@ int append_camera_metadata(camera_metadata_t *dst,
     memcpy(get_data(dst) + dst->data_count, get_data(src),
             sizeof(uint8_t[src->data_count]));
     if (dst->data_count != 0) {
+#ifdef YASVARA_CAM_META_RUST_CORE
+        yasvara_cam_meta_shift_offsets_add(
+                get_entries(dst) + dst->entry_count, src->entry_count, dst->data_count);
+#else
         camera_metadata_buffer_entry_t *entry = get_entries(dst) + dst->entry_count;
         for (size_t i = 0; i < src->entry_count; i++, entry++) {
             if ( calculate_camera_metadata_entry_data_size(entry->type,
@@ -645,6 +667,7 @@ int append_camera_metadata(camera_metadata_t *dst,
                 entry->data.offset += dst->data_count;
             }
         }
+#endif
     }
     if (dst->entry_count == 0) {
         // Appending onto empty buffer, keep sorted state
@@ -738,6 +761,7 @@ int add_camera_metadata_entry(camera_metadata_t *dst,
             data_count);
 }
 
+#ifndef YASVARA_CAM_META_RUST_CORE
 static int compare_entry_tags(const void *p1, const void *p2) {
     uint32_t tag1 = ((camera_metadata_buffer_entry_t*)p1)->tag;
     uint32_t tag2 = ((camera_metadata_buffer_entry_t*)p2)->tag;
@@ -745,14 +769,19 @@ static int compare_entry_tags(const void *p1, const void *p2) {
             tag1 == tag2 ? 0 :
             1;
 }
+#endif
 
 int sort_camera_metadata(camera_metadata_t *dst) {
     if (dst == NULL) return ERROR;
     if (dst->flags & FLAG_SORTED) return OK;
 
+#ifdef YASVARA_CAM_META_RUST_CORE
+    yasvara_cam_meta_sort_entries(get_entries(dst), dst->entry_count);
+#else
     qsort(get_entries(dst), dst->entry_count,
             sizeof(camera_metadata_buffer_entry_t),
             compare_entry_tags);
+#endif
     dst->flags |= FLAG_SORTED;
 
     assert(validate_camera_metadata_structure(dst, NULL) == OK);
@@ -793,6 +822,12 @@ int find_camera_metadata_entry(camera_metadata_t *src,
     if (src == NULL) return ERROR;
 
     uint32_t index;
+#ifdef YASVARA_CAM_META_RUST_CORE
+    ssize_t found = yasvara_cam_meta_find_entry(
+            get_entries(src), src->entry_count, tag, (src->flags & FLAG_SORTED) != 0);
+    if (found < 0) return NOT_FOUND;
+    index = (uint32_t)found;
+#else
     if (src->flags & FLAG_SORTED) {
         // Sorted entries, do a binary search
         camera_metadata_buffer_entry_t *search_entry = NULL;
@@ -815,6 +850,7 @@ int find_camera_metadata_entry(camera_metadata_t *src,
         }
         if (index == src->entry_count) return NOT_FOUND;
     }
+#endif
 
     return get_camera_metadata_entry(src, index,
             entry);
@@ -845,6 +881,10 @@ int delete_camera_metadata_entry(camera_metadata_t *dst,
         memmove(start, end, length);
 
         // Update all entry indices to account for shift
+#ifdef YASVARA_CAM_META_RUST_CORE
+        yasvara_cam_meta_shift_offsets_sub(
+                get_entries(dst), dst->entry_count, entry->data.offset, (uint32_t)data_bytes);
+#else
         camera_metadata_buffer_entry_t *e = get_entries(dst);
         size_t i;
         for (i = 0; i < dst->entry_count; i++) {
@@ -855,6 +895,7 @@ int delete_camera_metadata_entry(camera_metadata_t *dst,
             }
             ++e;
         }
+#endif
         dst->data_count -= data_bytes;
     }
     // Shift entry array
@@ -901,6 +942,10 @@ int update_camera_metadata_entry(camera_metadata_t *dst,
             dst->data_count -= entry_bytes;
 
             // Update all entry indices to account for shift
+#ifdef YASVARA_CAM_META_RUST_CORE
+            yasvara_cam_meta_shift_offsets_sub(
+                    get_entries(dst), dst->entry_count, entry->data.offset, (uint32_t)entry_bytes);
+#else
             camera_metadata_buffer_entry_t *e = get_entries(dst);
             size_t i;
             for (i = 0; i < dst->entry_count; i++) {
@@ -911,6 +956,7 @@ int update_camera_metadata_entry(camera_metadata_t *dst,
                 }
                 ++e;
             }
+#endif
         }
 
         if (data_bytes != 0) {

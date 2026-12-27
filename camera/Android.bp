@@ -45,6 +45,17 @@ cc_library {
         "-std=c11",
     ],
 
+    target: {
+        android_arm64: {
+            static_libs: [
+                "libyasvara_camera_metadata_core",
+            ],
+            cflags: [
+                "-DYASVARA_CAM_META_RUST_CORE",
+            ],
+        },
+    },
+
     product_variables: {
         eng: {
             // Enable assert()

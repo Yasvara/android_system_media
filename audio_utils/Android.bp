@@ -106,12 +106,10 @@ cc_library {
             ],
             whole_static_libs: [
                 "libaudioutils_fixedfft",
+                "libaudioutils_hotpath_rs",
                 // if libaudioutils is added as a static lib AND flags are used in the utils object,
                 // then add server_configurable_flags as a shared lib.
                 "com.android.media.audioserver-aconfig-cc",
-            ],
-            static_libs: [
-                "libaudioutils_hotpath_rs",
             ],
             shared_libs: [
                 "libspeexresampler",
@@ -234,7 +232,7 @@ cc_library_static {
     ],
     target: {
         android: {
-            static_libs: [
+            whole_static_libs: [
                 "libaudioutils_hotpath_rs",
             ],
         },
@@ -258,7 +256,7 @@ cc_library_static {
     host_supported: true,
     target: {
         android: {
-            static_libs: [
+            whole_static_libs: [
                 "libaudioutils_hotpath_rs",
             ],
         },

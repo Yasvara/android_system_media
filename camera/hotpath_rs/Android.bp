@@ -1,0 +1,49 @@
+// SPDX-FileCopyrightText: The Yasvara Project
+// SPDX-License-Identifier: Apache-2.0
+
+package {
+    default_applicable_licenses: ["system_media_license"],
+}
+
+rust_ffi_static {
+    name: "libyasvara_camera_metadata_core",
+    defaults: ["yasvara_hw_rust_defaults"],
+    crate_name: "yasvara_camera_metadata_core",
+    srcs: ["src/lib.rs"],
+    export_include_dirs: ["include"],
+    host_supported: true,
+    product_available: true,
+    vendor_available: true,
+    min_sdk_version: "29",
+    target: {
+        android: {
+            no_stdlibs: true,
+            stdlibs: [
+                "libcompiler_builtins.rust_sysroot",
+                "libcore.rust_sysroot",
+            ],
+            flags: [
+                "-C",
+                "panic=abort",
+            ],
+        },
+        darwin: {
+            enabled: false,
+        },
+    },
+    visibility: [
+        "//system/media/camera:__subpackages__",
+    ],
+}
+
+rust_test_host {
+    name: "libyasvara_camera_metadata_core_test",
+    crate_name: "yasvara_camera_metadata_core_test",
+    srcs: ["src/lib.rs"],
+    edition: "2021",
+    test_suites: ["general-tests"],
+    flags: [
+        "-D",
+        "warnings",
+    ],
+}
